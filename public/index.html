@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Usage Dashboard</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">C</div>
+      <h1>Claude Usage Dashboard</h1>
+    </div>
+    <div class="header-right">
+      <div class="date-controls">
+        <div class="date-presets">
+          <button data-range="today">Today</button>
+          <button data-range="7d" class="active">7 Days</button>
+          <button data-range="30d">30 Days</button>
+          <button data-range="this-month">This Month</button>
+          <button data-range="last-month">Last Month</button>
+        </div>
+        <div class="date-inputs">
+          <input type="date" id="date-start">
+          <span>to</span>
+          <input type="date" id="date-end">
+        </div>
+      </div>
+      <div class="refresh-controls">
+        <button class="refresh-btn" id="refresh-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          Refresh
+        </button>
+        <div class="auto-refresh-toggle">
+          <div class="toggle-switch active" id="auto-refresh-toggle"></div>
+          <span id="auto-refresh-label">Auto <span id="countdown"></span></span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Dashboard Content -->
+  <div id="dashboard-content">
+    <main class="main">
+      <!-- Error Banner -->
+      <div class="error-banner" id="error-banner">
+        <div class="error-icon">!</div>
+        <div class="error-text" id="error-text"></div>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="summary-cards">
+        <div class="card">
+          <div class="card-label">Total Input Tokens</div>
+          <div class="card-value accent" id="card-input-tokens">
+            <div class="skeleton skeleton-value"></div>
+          </div>
+          <div class="card-sub" id="card-input-sub"></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Total Output Tokens</div>
+          <div class="card-value pink" id="card-output-tokens">
+            <div class="skeleton skeleton-value"></div>
+          </div>
+          <div class="card-sub" id="card-output-sub"></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Total Cost</div>
+          <div class="card-value success" id="card-total-cost">
+            <div class="skeleton skeleton-value"></div>
+          </div>
+          <div class="card-sub" id="card-cost-sub"></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Cache Hit Rate</div>
+          <div class="card-value warning" id="card-cache-rate">
+            <div class="skeleton skeleton-value"></div>
+          </div>
+          <div class="card-sub" id="card-cache-sub"></div>
+        </div>
+      </div>
+
+      <!-- Token Usage Over Time -->
+      <div class="chart-panel">
+        <h3>Token Usage Over Time</h3>
+        <div class="chart-container tall">
+          <canvas id="chart-usage-timeseries"></canvas>
+        </div>
+      </div>
+
+      <!-- Cost + Model Charts -->
+      <div class="chart-row">
+        <div class="chart-panel">
+          <h3>Daily Cost</h3>
+          <div class="chart-container">
+            <canvas id="chart-cost-timeseries"></canvas>
+          </div>
+        </div>
+        <div class="chart-panel">
+          <h3>Usage by Model</h3>
+          <div class="chart-container">
+            <canvas id="chart-model-usage"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Token Breakdown + Cost Breakdown -->
+      <div class="chart-row">
+        <div class="chart-panel">
+          <h3>Token Type Breakdown</h3>
+          <div class="chart-container">
+            <canvas id="chart-token-breakdown"></canvas>
+          </div>
+        </div>
+        <div class="chart-panel">
+          <h3>Cost Breakdown</h3>
+          <div class="chart-container">
+            <canvas id="chart-cost-breakdown"></canvas>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span id="last-updated">Loading...</span>
+      <span>|</span>
+      <span>Claude Usage Dashboard</span>
+    </footer>
+  </div>
+
+  <!-- Setup Page (shown when API key is not configured) -->
+  <div id="setup-content" style="display: none;">
+    <div class="setup-page">
+      <div class="logo" style="width: 48px; height: 48px; font-size: 24px; margin-bottom: 24px;">C</div>
+      <h2>Welcome to Claude Usage Dashboard</h2>
+      <p>To get started, you need to configure your Anthropic Admin API key. This key is used server-side to fetch your organization's usage data.</p>
+      <p><strong>Step 1:</strong> Get an Admin API key from the Anthropic Console (Settings &rarr; Admin Keys). You must have an admin role in your organization.</p>
+      <p><strong>Step 2:</strong> Create a <code>.env</code> file in the project root:</p>
+      <code>ANTHROPIC_ADMIN_API_KEY=sk-ant-admin-...
+PORT=3456</code>
+      <p><strong>Step 3:</strong> Restart the server and refresh this page.</p>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/charts.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
